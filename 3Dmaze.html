@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>3D FPS Maze Game</title>
+<style>
+  body { margin: 0; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+resizeCanvas();
+
+window.addEventListener("resize", resizeCanvas);
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+
+// Maze data: 0 = empty, 1 = wall
+const maze = [
+  [1,1,1,1,1,1,1,1,1,1],
+  [1,0,0,0,1,0,0,0,0,1],
+  [1,0,1,0,1,0,1,1,0,1],
+  [1,0,1,0,0,0,0,1,0,1],
+  [1,0,1,1,1,1,0,1,0,1],
+  [1,0,0,0,0,1,0,1,0,1],
+  [1,1,1,1,0,1,0,1,0,1],
+  [1,0,0,1,0,0,0,1,0,1],
+  [1,0,1,1,1,1,1,1,0,1],
+  [1,1,1,1,1,1,1,1,1,1]
+];
+
+const tileSize = 64; // size of each maze cell
+const mazeWidth = maze[0].length;
+const mazeHeight = maze.length;
+
+// Player state
+const player = {
+  x: 2.0 * tileSize, // Starting position
+  y: 2.0 * tileSize,
+  angle: 0, // looking direction
+  speed: 2, // movement speed
+  turnSpeed: Math.PI / 180 * 2 // radians per frame
+};
+
+// Input state
+const keys = {
+  forward: false,
+  backward: false,
+  left: false,
+  right: false
+};
+
+// Mouse control
+let mouseDeltaX = 0;
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "w") keys.forward = true;
+  if (e.key === "s") keys.backward = true;
+  if (e.key === "a") keys.left = true;
+  if (e.key === "d") keys.right = true;
+});
+
+document.addEventListener("keyup", (e) => {
+  if (e.key === "w") keys.forward = false;
+  if (e.key === "s") keys.backward = false;
+  if (e.key === "a") keys.left = false;
+  if (e.key === "d") keys.right = false;
+});
+
+// Capture mouse movement for looking around
+document.addEventListener("mousemove", (e) => {
+  mouseDeltaX = e.movementX || e.mozMovementX || e.webkitMovementX || 0;
+  player.angle += mouseDeltaX * 0.002; // mouse sensitivity
+});
+
+// Lock pointer for better control
+canvas.requestPointerLock = canvas.requestPointerLock || canvas.mozRequestPointerLock;
+document.exitPointerLock = document.exitPointerLock || document.mozExitPointerLock;
+
+canvas.onclick = () => {
+  canvas.requestPointerLock();
+}
+
+// Basic raycasting function
+function castRay(rayAngle) {
+  const sin = Math.sin(rayAngle);
+  const cos = Math.cos(rayAngle);
+  let distance = 0;
+  let hit = false;
+  let hitX = 0;
+  let hitY = 0;
+
+  while (distance < 1000) { // max distance
+    distance += 1;
+    const x = player.x + cos * distance;
+    const y = player.y + sin * distance;
+    const mazeX = Math.floor(x / tileSize);
+    const mazeY = Math.floor(y / tileSize);
+
+    if (
+      mazeX < 0 || mazeX >= mazeWidth ||
+      mazeY < 0 || mazeY >= mazeHeight
+    ) {
+      hit = true;
+      break;
+    }
+
+    if (maze[mazeY][mazeX] === 1) {
+      hit = true;
+      hitX = x;
+      hitY = y;
+      break;
+    }
+  }
+
+  return { distance, hitX, hitY, hit };
+}
+
+function gameLoop() {
+  // Update player rotation
+  if (keys.left) player.angle -= player.turnSpeed;
+  if (keys.right) player.angle += player.turnSpeed;
+
+  // Update player position
+  const moveStep = player.speed;
+  let newX = player.x;
+  let newY = player.y;
+
+  if (keys.forward) {
+    newX += Math.cos(player.angle) * moveStep;
+    newY += Math.sin(player.angle) * moveStep;
+  }
+  if (keys.backward) {
+    newX -= Math.cos(player.angle) * moveStep;
+    newY -= Math.sin(player.angle) * moveStep;
+  }
+
+  // Simple collision detection
+  const mazeX = Math.floor(newX / tileSize);
+  const mazeY = Math.floor(newY / tileSize);
+  if (
+    mazeX >= 0 && mazeX < mazeWidth &&
+    mazeY >= 0 && mazeY < mazeHeight &&
+    maze[mazeY][mazeX] === 0
+  ) {
+    player.x = newX;
+    player.y = newY;
+  }
+
+  // Render scene
+  render();
+
+  requestAnimationFrame(gameLoop);
+}
+
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const numRays = Math.min(canvas.width, 120); // number of rays
+  const fov = Math.PI / 3; // 60 degrees field of view
+  const startAngle = player.angle - fov / 2;
+
+  for (let i = 0; i < numRays; i++) {
+    const rayAngle = startAngle + (i / numRays) * fov;
+    const ray = castRay(rayAngle);
+
+    // Correct fish-eye distortion
+    const correctedDistance = ray.distance * Math.cos(rayAngle - player.angle);
+
+    // Calculate wall slice height
+    const wallHeight = (tileSize * canvas.height) / (correctedDistance || 1);
+
+    // Draw wall slice
+    ctx.fillStyle = "gray";
+    ctx.fillRect(
+      (i / numRays) * canvas.width,
+      (canvas.height - wallHeight) / 2,
+      canvas.width / numRays,
+      wallHeight
+    );
+  }
+}
+
+gameLoop();
+</script>
+</body>
+</html>
