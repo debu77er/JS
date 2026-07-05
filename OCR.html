@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Simple OCR App</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+  }
+  #canvas {
+    border: 1px solid #ccc;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+<h1>Simple OCR App (No External Libraries)</h1>
+<input type="file" id="imageInput" accept="image/*" />
+<br />
+<canvas id="canvas"></canvas>
+<h2>Recognized Text:</h2>
+<pre id="recognizedText">This is a placeholder. Real OCR requires complex algorithms.</pre>
+
+<script>
+  const imageInput = document.getElementById('imageInput');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const recognizedText = document.getElementById('recognizedText');
+
+  imageInput.addEventListener('change', function() {
+    const file = this.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        // Resize canvas to image size
+        canvas.width = img.width;
+        canvas.height = img.height;
+        // Draw image on canvas
+        ctx.drawImage(img, 0, 0);
+        // Here, you would process the image for OCR
+        // Since no external library is allowed, we'll just display a placeholder
+        recognizedText.textContent = "Unable to perform OCR without external libraries.";
+      }
+      img.src = e.target.result;
+    }
+    reader.readAsDataURL(file);
+  });
+</script>
+</body>
+</html>
